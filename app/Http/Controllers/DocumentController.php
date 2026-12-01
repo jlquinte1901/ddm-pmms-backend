@@ -57,8 +57,11 @@ final class DocumentController extends Controller
         );
 
         $query = Document::query()
-            ->withoutProject()
-            ->with(['category', 'creator', 'latestVersion.uploader'])
+            ->with(['category', 'project', 'creator', 'latestVersion.uploader'])
+            ->when(
+                ! $authorization->hasPermission($user, PermissionName::PmmsProjectsViewAll),
+                fn (Builder $query): Builder => $query->withoutProject(),
+            )
             ->when(
                 $state === Document::STATE_DELETED,
                 fn (Builder $query): Builder => $query->onlyTrashed(),
@@ -135,7 +138,13 @@ final class DocumentController extends Controller
         Request $request,
         Document $ddmDocument,
         DocumentAccessService $access,
+        AuthorizationService $authorization,
     ): DocumentResource {
+        if ($ddmDocument->project_id !== null
+            && ! $authorization->hasPermission($request->user(), PermissionName::PmmsProjectsViewAll)) {
+            abort(404);
+        }
+
         return $this->respond($ddmDocument, $request->user(), $access);
     }
 
@@ -230,6 +239,7 @@ final class DocumentController extends Controller
     {
         $document = $document->load([
             'category',
+            'project',
             'creator',
             'latestVersion.uploader',
             'versions.uploader',

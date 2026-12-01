@@ -453,20 +453,23 @@ test('the DDM document list applies DDM scope, state, access, date, uploader, an
     $deleted->delete();
 
     $project = Project::factory()->create();
-    $pmmsCategory = DocumentCategory::factory()->pmms()->create();
+    $pmmsCategory = DocumentCategory::factory()->pmms()->confidential()->create();
     $projectDocument = ddmDocumentRecord($pmmsCategory, $engineer, [
         'project_id' => $project->id,
         'title' => 'Project Plan',
+        'document_date' => '2025-01-01',
     ]);
 
     Sanctum::actingAs($admin);
 
-    $this->getJson('/api/v1/ddm/documents')
+    $list = $this->getJson('/api/v1/ddm/documents')
         ->assertOk()
-        ->assertJsonCount(2, 'data')
-        ->assertJsonMissing(['id' => $archived->id])
-        ->assertJsonMissing(['id' => $deleted->id])
-        ->assertJsonMissing(['id' => $projectDocument->id]);
+        ->assertJsonCount(3, 'data');
+    $listedIds = collect($list->json('data'))->pluck('id')->all();
+
+    expect($listedIds)->toContain($projectDocument->id)
+        ->not->toContain($archived->id)
+        ->not->toContain($deleted->id);
 
     $this->getJson('/api/v1/ddm/documents?state=archived')
         ->assertOk()
@@ -480,7 +483,7 @@ test('the DDM document list applies DDM scope, state, access, date, uploader, an
 
     $this->getJson('/api/v1/ddm/documents?state=all')
         ->assertOk()
-        ->assertJsonCount(3, 'data');
+        ->assertJsonCount(4, 'data');
 
     $this->getJson('/api/v1/ddm/documents?q=Budget')
         ->assertOk()
@@ -506,10 +509,13 @@ test('the DDM document list applies DDM scope, state, access, date, uploader, an
         ->assertOk()
         ->assertJsonCount(2, 'data');
 
-    $this->getJson('/api/v1/ddm/documents?access_level=confidential')
+    $confidentialList = $this->getJson('/api/v1/ddm/documents?access_level=confidential')
         ->assertOk()
-        ->assertJsonCount(1, 'data')
-        ->assertJsonPath('data.0.id', $confidential->id);
+        ->assertJsonCount(2, 'data');
+    $confidentialIds = collect($confidentialList->json('data'))->pluck('id')->all();
+
+    expect($confidentialIds)->toContain($confidential->id)
+        ->and($confidentialIds)->toContain($projectDocument->id);
 
     $this->getJson('/api/v1/ddm/documents?date_from=2026-02-15')
         ->assertOk()
@@ -518,7 +524,7 @@ test('the DDM document list applies DDM scope, state, access, date, uploader, an
 
     $this->getJson('/api/v1/ddm/documents?uploader='.$engineer->id)
         ->assertOk()
-        ->assertJsonCount(2, 'data');
+        ->assertJsonCount(3, 'data');
 });
 
 test('document reads require DDM document view permission', function (RoleName $role, int $status) {
