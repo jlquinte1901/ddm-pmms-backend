@@ -21,16 +21,21 @@ final class DocumentService
     /**
      * @param  array<string, mixed>  $data
      */
-    public function create(array $data, UploadedFile $file, User $actor): Document
-    {
+    public function create(
+        array $data,
+        UploadedFile $file,
+        User $actor,
+        ?int $projectId = null,
+    ): Document {
         $fileData = $this->files->inspect($file);
         $stored = $this->files->store($file, $fileData['extension']);
 
         try {
-            $document = DB::transaction(function () use ($data, $fileData, $stored, $actor): Document {
+            $document = DB::transaction(function () use ($data, $fileData, $stored, $actor, $projectId): Document {
                 $document = new Document;
                 $document->fill($data);
                 $document->forceFill([
+                    'project_id' => $projectId,
                     'created_by' => $actor->id,
                     'latest_version_number' => 1,
                 ])->save();
@@ -120,7 +125,6 @@ final class DocumentService
         try {
             $version = DB::transaction(function () use ($document, $fileData, $stored, $changeNote, $actor): DocumentVersion {
                 $document = Document::query()
-                    ->withoutProject()
                     ->whereKey($document->getKey())
                     ->lockForUpdate()
                     ->firstOrFail();

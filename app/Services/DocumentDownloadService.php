@@ -29,7 +29,6 @@ final class DocumentDownloadService
     public function recordAndResolveVersion(Document $document, User $actor): DocumentVersion
     {
         $document = Document::query()
-            ->withoutProject()
             ->with('category')
             ->whereKey($document->getKey())
             ->firstOrFail();

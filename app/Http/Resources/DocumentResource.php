@@ -17,6 +17,12 @@ final class DocumentResource extends JsonResource
         return [
             'id' => $this->id,
             'category' => $this->whenLoaded('category', fn () => new DocumentCategoryResource($this->category)),
+            'project' => $this->whenLoaded(
+                'project',
+                fn () => $this->project === null
+                    ? null
+                    : new ProjectSummaryResource($this->project),
+            ),
             'title' => $this->title,
             'reference_no' => $this->reference_no,
             'document_date' => $this->document_date?->toDateString(),

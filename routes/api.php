@@ -13,6 +13,7 @@ use App\Http\Controllers\ProjectAdministerController;
 use App\Http\Controllers\ProjectCategoryController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\ProjectDashboardController;
+use App\Http\Controllers\ProjectDocumentController;
 use App\Http\Controllers\ProjectLifecycleController;
 use App\Http\Controllers\ProjectReportController;
 use App\Http\Controllers\RoleController;
@@ -170,6 +171,10 @@ Route::prefix('v1')->group(function (): void {
                     ->name('pmms.projects.history');
                 Route::get('projects/{pmmsProject}/updates', [ProjectController::class, 'updates'])
                     ->name('pmms.projects.updates');
+                Route::get('projects/{pmmsProject}/documents', [ProjectDocumentController::class, 'index'])
+                    ->name('pmms.projects.documents.index');
+                Route::get('projects/{pmmsProject}/documents/{document}/download', [ProjectDocumentController::class, 'download'])
+                    ->name('pmms.projects.documents.download');
             });
 
             Route::middleware('permission:'.PermissionName::PmmsCategoriesManage->value)->group(function (): void {
@@ -195,6 +200,10 @@ Route::prefix('v1')->group(function (): void {
                     ->name('pmms.projects.pause');
                 Route::post('projects/{pmmsProject}/resume', [ProjectLifecycleController::class, 'resume'])
                     ->name('pmms.projects.resume');
+                Route::post('projects/{pmmsProject}/documents', [ProjectDocumentController::class, 'store'])
+                    ->name('pmms.projects.documents.store');
+                Route::post('projects/{pmmsProject}/documents/{document}/versions', [ProjectDocumentController::class, 'storeVersion'])
+                    ->name('pmms.projects.documents.versions.store');
             });
 
             Route::middleware('permission:'.PermissionName::PmmsProjectsAdminister->value)->group(function (): void {
