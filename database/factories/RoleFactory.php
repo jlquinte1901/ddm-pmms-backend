@@ -20,15 +20,15 @@ class RoleFactory extends Factory
     {
         return [
             'name' => fake()->unique()->slug(2),
-            'label' => fake()->words(2, true),
+            'guard_name' => config('auth.defaults.guard', 'web'),
         ];
     }
 
     public function named(RoleName $role): static
     {
-        return $this->state(fn (array $attributes) => [
+        return $this->state(fn (): array => [
             'name' => $role->value,
-            'label' => $role->label(),
+            'guard_name' => config('auth.defaults.guard', 'web'),
         ]);
     }
 }

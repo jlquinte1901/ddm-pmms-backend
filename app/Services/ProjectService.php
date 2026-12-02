@@ -392,7 +392,7 @@ final class ProjectService
                 ->whereKey($newProjectEngineerId)
                 ->where('is_active', true)
                 ->whereNull('deleted_at')
-                ->whereHas('role', fn ($query) => $query->where('name', RoleName::ProjectEngineer->value))
+                ->whereHas('roles', fn ($query) => $query->where('name', RoleName::ProjectEngineer->value))
                 ->first();
 
             if ($newOwner === null) {

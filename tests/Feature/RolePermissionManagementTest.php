@@ -56,7 +56,7 @@ test('a super admin can list and inspect roles with their permissions', function
 
 test('role and permission administration is restricted to super admins', function (RoleName $role, int $status) {
     seedAccessControl();
-    $user = User::factory()->for(roleNamed($role))->create();
+    $user = userWithRole($role);
     Sanctum::actingAs($user);
 
     $this->getJson('/api/v1/roles')->assertStatus($status);
@@ -78,10 +78,10 @@ test('a custom role can be created, updated, and deleted with audit rows', funct
 
     $this->postJson('/api/v1/roles', [
         'name' => 'report_auditor',
-        'label' => 'Report Auditor',
         'permissions' => [$permission->id],
     ])->assertCreated()
         ->assertJsonPath('data.name', 'report_auditor')
+        ->assertJsonPath('data.label', 'Report Auditor')
         ->assertJsonFragment(['name' => PermissionName::DdmReportsView->value]);
 
     $role = Role::query()->where('name', 'report_auditor')->firstOrFail();
@@ -97,7 +97,7 @@ test('a custom role can be created, updated, and deleted with audit rows', funct
     ]);
 
     $this->patchJson("/api/v1/roles/{$role->id}", [
-        'label' => 'Senior Report Auditor',
+        'name' => 'senior_report_auditor',
     ])->assertOk()
         ->assertJsonPath('data.label', 'Senior Report Auditor');
 
@@ -121,10 +121,6 @@ test('system roles cannot be renamed or deleted', function () {
         'name' => 'root',
     ])->assertStatus(409)->assertJsonPath('code', 'state_conflict');
 
-    $this->patchJson("/api/v1/roles/{$role->id}", [
-        'label' => 'System Owner',
-    ])->assertOk()->assertJsonPath('data.label', 'System Owner');
-
     $this->deleteJson("/api/v1/roles/{$role->id}")
         ->assertStatus(409)
         ->assertJsonPath('code', 'state_conflict');
@@ -135,9 +131,10 @@ test('a custom role assigned to a user cannot be deleted', function () {
     $admin = User::factory()->superAdmin()->create();
     $role = Role::factory()->create([
         'name' => 'limited_role',
-        'label' => 'Limited Role',
     ]);
-    User::factory()->for($role)->create();
+    $assigned = User::factory()->create();
+    $assigned->roles()->attach($role);
+    $assigned->unsetRelation('roles');
     Sanctum::actingAs($admin);
 
     $this->deleteJson("/api/v1/roles/{$role->id}")
@@ -150,9 +147,10 @@ test('role permission changes take effect on the next request from the database'
     $admin = User::factory()->superAdmin()->create();
     $role = Role::factory()->create([
         'name' => 'audit_reader',
-        'label' => 'Audit Reader',
     ]);
-    $user = User::factory()->for($role)->create();
+    $user = User::factory()->create();
+    $user->roles()->attach($role);
+    $user->unsetRelation('roles');
     $permission = Permission::query()
         ->where('name', PermissionName::AuditView->value)
         ->firstOrFail();
@@ -186,17 +184,17 @@ test('custom permissions can be managed but system permissions are immutable', f
 
     $this->postJson('/api/v1/permissions', [
         'name' => 'custom.reports.view',
-        'module' => 'shared',
     ])->assertCreated()
-        ->assertJsonPath('data.is_system', false);
+        ->assertJsonPath('data.is_system', false)
+        ->assertJsonPath('data.module', 'custom');
 
     $customPermission = Permission::query()
         ->where('name', 'custom.reports.view')
         ->firstOrFail();
 
     $this->patchJson("/api/v1/permissions/{$customPermission->id}", [
-        'module' => 'ddm',
-    ])->assertOk()->assertJsonPath('data.module', 'ddm');
+        'name' => 'custom.reports.export',
+    ])->assertOk()->assertJsonPath('data.name', 'custom.reports.export');
 
     $this->patchJson("/api/v1/permissions/{$systemPermission->id}", [
         'name' => 'audit.read',
@@ -223,7 +221,7 @@ test('custom permissions can be managed but system permissions are immutable', f
 
 test('only a super admin can read the audit trail', function (RoleName $role, int $status) {
     seedAccessControl();
-    $user = User::factory()->for(roleNamed($role))->create();
+    $user = userWithRole($role);
     Sanctum::actingAs($user);
 
     $this->getJson('/api/v1/audit-logs')->assertStatus($status);

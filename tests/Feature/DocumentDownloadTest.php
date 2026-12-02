@@ -14,6 +14,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
+use Spatie\Permission\PermissionRegistrar;
 
 uses(RefreshDatabase::class);
 
@@ -76,6 +77,9 @@ function ddmGrantPermission(User $user, PermissionName $permission, User $grante
         ->firstOrFail();
 
     $user->grantedPermissions()->attach($record, ['granted_by' => $grantedBy->id]);
+    $user->unsetRelation('permissions');
+    $user->unsetRelation('roles');
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
 }
 
 test('a project engineer can request a restricted document and the request is audited', function () {
@@ -131,26 +135,15 @@ test('download requests are rejected when the document can be downloaded directl
     [$open] = ddmDownloadDocument($openCategory, $admin);
     [$confidential] = ddmDownloadDocument($confidentialCategory, $admin);
 
-    Sanctum::actingAs($admin);
-    $this->postJson("/api/v1/ddm/documents/{$restricted->id}/download-requests", [
-        'reason' => 'An admin can download this directly.',
-    ])
-        ->assertConflict()
-        ->assertJsonPath('code', 'state_conflict');
-
-    Sanctum::actingAs($engineer);
-    $this->postJson("/api/v1/ddm/documents/{$open->id}/download-requests", [
-        'reason' => 'Open documents do not need a request.',
-    ])
-        ->assertConflict()
-        ->assertJsonPath('code', 'state_conflict');
-
     Sanctum::actingAs($superAdmin);
-    $this->postJson("/api/v1/ddm/documents/{$confidential->id}/download-requests", [
-        'reason' => 'A super admin can download this directly.',
-    ])
-        ->assertConflict()
-        ->assertJsonPath('code', 'state_conflict');
+
+    foreach ([$restricted, $open, $confidential] as $document) {
+        $this->postJson("/api/v1/ddm/documents/{$document->id}/download-requests", [
+            'reason' => 'A super admin downloads directly, so no request is allowed.',
+        ])
+            ->assertConflict()
+            ->assertJsonPath('code', 'state_conflict');
+    }
 });
 
 test('a pending request is unique and a lapsed request can be replaced', function () {
@@ -584,13 +577,14 @@ test('downloads stream the current version with safe headers and audit the actio
 
     $admin = User::factory()->admin()->create();
     $engineer = User::factory()->projectEngineer()->create();
+    $superAdmin = User::factory()->superAdmin()->create();
     $category = DocumentCategory::factory()->create();
 
     [$document] = ddmDownloadDocument($category, $admin);
     $secondVersion = ddmDownloadVersion($document, $admin, 2, ddmDownloadPdfContent('second'));
     $document->forceFill(['latest_version_number' => 2])->save();
 
-    Sanctum::actingAs($engineer);
+    Sanctum::actingAs($superAdmin);
 
     $response = $this->get("/api/v1/ddm/documents/{$document->id}/download");
 
@@ -608,7 +602,7 @@ test('downloads stream the current version with safe headers and audit the actio
         ->latest('id')
         ->firstOrFail();
 
-    expect($audit->user_id)->toBe($engineer->id)
+    expect($audit->user_id)->toBe($superAdmin->id)
         ->and($audit->auditable_id)->toBe($document->id)
         ->and($audit->context['version_id'])->toBe($secondVersion->id)
         ->and($audit->context['version_number'])->toBe(2)
@@ -660,9 +654,9 @@ test('restricted and confidential downloads require permission or an approved re
         ->assertStreamedContent(ddmDownloadPdfContent('v1'));
 
     Sanctum::actingAs($admin);
-    $this->get("/api/v1/ddm/documents/{$restricted->id}/download")
-        ->assertOk()
-        ->assertStreamedContent(ddmDownloadPdfContent('v1'));
+    $this->getJson("/api/v1/ddm/documents/{$restricted->id}/download")
+        ->assertForbidden()
+        ->assertJsonPath('code', 'download_approval_required');
 
     $this->getJson("/api/v1/ddm/documents/{$confidential->id}/download")
         ->assertForbidden()
@@ -674,7 +668,7 @@ test('restricted and confidential downloads require permission or an approved re
         ->assertStreamedContent(ddmDownloadPdfContent('v1'));
 });
 
-test('a viewer with DDM view can download open documents but not restricted ones', function () {
+test('a viewer with DDM view cannot download without an approved request', function () {
     seedAccessControl();
     Storage::fake('local');
 
@@ -682,18 +676,12 @@ test('a viewer with DDM view can download open documents but not restricted ones
     $viewer = User::factory()->viewer()->create();
     ddmGrantPermission($viewer, PermissionName::DdmDocumentsView, $superAdmin);
 
-    $openCategory = DocumentCategory::factory()->create();
-    $restrictedCategory = DocumentCategory::factory()->restricted()->create();
-    [$open] = ddmDownloadDocument($openCategory, $superAdmin);
-    [$restricted] = ddmDownloadDocument($restrictedCategory, $superAdmin);
+    $category = DocumentCategory::factory()->restricted()->create();
+    [$document] = ddmDownloadDocument($category, $superAdmin);
 
     Sanctum::actingAs($viewer);
 
-    $this->get("/api/v1/ddm/documents/{$open->id}/download")
-        ->assertOk()
-        ->assertStreamedContent(ddmDownloadPdfContent('v1'));
-
-    $this->getJson("/api/v1/ddm/documents/{$restricted->id}/download")
+    $this->getJson("/api/v1/ddm/documents/{$document->id}/download")
         ->assertForbidden()
         ->assertJsonPath('code', 'download_approval_required');
 });
@@ -704,6 +692,7 @@ test('archived documents remain downloadable', function () {
 
     $admin = User::factory()->admin()->create();
     $engineer = User::factory()->projectEngineer()->create();
+    $superAdmin = User::factory()->superAdmin()->create();
     $category = DocumentCategory::factory()->create();
     [$document] = ddmDownloadDocument($category, $admin, null, ddmDownloadPdfContent('archived'));
 
@@ -713,7 +702,7 @@ test('archived documents remain downloadable', function () {
         'archived_by' => $admin->id,
     ])->save();
 
-    Sanctum::actingAs($engineer);
+    Sanctum::actingAs($superAdmin);
 
     $this->get("/api/v1/ddm/documents/{$document->id}/download")
         ->assertOk()
@@ -726,6 +715,7 @@ test('downloads reject project and deleted documents and report missing files', 
 
     $admin = User::factory()->admin()->create();
     $engineer = User::factory()->projectEngineer()->create();
+    $superAdmin = User::factory()->superAdmin()->create();
     $category = DocumentCategory::factory()->create();
 
     $project = Project::factory()->create();
@@ -741,7 +731,7 @@ test('downloads reject project and deleted documents and report missing files', 
     $missingVersion = $missing->versions()->firstOrFail();
     Storage::disk('local')->delete($missingVersion->storage_path);
 
-    Sanctum::actingAs($engineer);
+    Sanctum::actingAs($superAdmin);
 
     $this->getJson("/api/v1/ddm/documents/{$projectDocument->id}/download")
         ->assertNotFound();

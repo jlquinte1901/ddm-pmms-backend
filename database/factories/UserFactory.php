@@ -3,11 +3,12 @@
 namespace Database\Factories;
 
 use App\Enums\RoleName;
+use App\Models\Role;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
-use Spatie\Permission\Models\Role;
+use Spatie\Permission\Guard;
 
 /**
  * @extends Factory<User>
@@ -85,11 +86,12 @@ class UserFactory extends Factory
 
     private function assignRole(User $user, RoleName $role): void
     {
-        $guard = config('auth.defaults.guard', 'web');
+        $guard = Guard::getDefaultName(User::class);
         $roleModel = Role::query()->firstOrCreate(
             ['name' => $role->value, 'guard_name' => $guard],
             [],
         );
-        $user->syncRoles([$roleModel]);
+        $user->roles()->syncWithoutDetaching([$roleModel->getKey()]);
+        $user->unsetRelation('roles');
     }
 }

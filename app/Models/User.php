@@ -6,7 +6,6 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -37,9 +36,13 @@ class User extends Authenticatable
         ];
     }
 
-    public function role(): BelongsTo
+    /**
+     * The user's single role as a convenience accessor. Role assignment goes
+     * through Spatie's roles() relation.
+     */
+    public function getRoleAttribute(): ?Role
     {
-        return $this->belongsTo(Role::class);
+        return $this->roles->first();
     }
 
     /**
@@ -48,8 +51,7 @@ class User extends Authenticatable
      */
     public function grantedPermissions(): BelongsToMany
     {
-        return $this->belongsToMany(Permission::class, 'permission_user')
-            ->withPivot('granted_by');
+        return $this->permissions()->withPivot('granted_by');
     }
 
     public function projectsOwned(): HasMany

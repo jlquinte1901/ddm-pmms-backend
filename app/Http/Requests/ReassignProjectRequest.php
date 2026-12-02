@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Enums\RoleName;
 use App\Models\Role;
+use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -27,10 +28,13 @@ final class ReassignProjectRequest extends FormRequest
             'assigned_pe_id' => [
                 'required',
                 'integer',
-                Rule::exists('users', 'id')->where(function ($query) use ($projectEngineerRoleId): void {
-                    $query->where('role_id', $projectEngineerRoleId)
-                        ->where('is_active', true)
+                Rule::exists('users', 'id')->where(function ($query): void {
+                    $query->where('is_active', true)
                         ->whereNull('deleted_at');
+                }),
+                Rule::exists('model_has_roles', 'model_id')->where(function ($query) use ($projectEngineerRoleId): void {
+                    $query->where('role_id', $projectEngineerRoleId)
+                        ->where('model_type', User::class);
                 }),
             ],
             'reason' => ['required', 'string', 'max:2000'],

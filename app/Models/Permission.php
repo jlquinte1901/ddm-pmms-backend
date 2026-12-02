@@ -2,26 +2,35 @@
 
 namespace App\Models;
 
+use App\Enums\PermissionName;
 use Database\Factories\PermissionFactory;
-use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Spatie\Permission\Models\Permission as SpatiePermission;
 
-#[Fillable(['name', 'module'])]
-class Permission extends Model
+/**
+ * The application's permissions are Spatie permissions. The module is derived
+ * from the PermissionName enum because the Spatie schema stores only the name.
+ */
+class Permission extends SpatiePermission
 {
     /** @use HasFactory<PermissionFactory> */
     use HasFactory;
 
-    public function roles(): BelongsToMany
+    protected static function newFactory(): PermissionFactory
     {
-        return $this->belongsToMany(Role::class, 'permission_role');
+        return PermissionFactory::new();
     }
 
-    public function users(): BelongsToMany
+    public function getModuleAttribute(): string
     {
-        return $this->belongsToMany(User::class, 'permission_user')
-            ->withPivot('granted_by');
+        $known = PermissionName::tryFrom($this->name);
+
+        if ($known !== null) {
+            return $known->module();
+        }
+
+        return str_contains($this->name, '.')
+            ? explode('.', $this->name)[0]
+            : 'shared';
     }
 }

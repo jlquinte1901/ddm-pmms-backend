@@ -2,6 +2,7 @@
 
 use App\Enums\RoleName;
 use App\Models\Role;
+use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RolePermissionSeeder;
 use Database\Seeders\RoleSeeder;
@@ -68,4 +69,14 @@ function seedAccessControl(): void
 function roleNamed(RoleName $role): Role
 {
     return Role::query()->where('name', $role->value)->firstOrFail();
+}
+
+function userWithRole(RoleName $role): User
+{
+    return match ($role) {
+        RoleName::SuperAdmin => User::factory()->superAdmin()->create(),
+        RoleName::Admin => User::factory()->admin()->create(),
+        RoleName::ProjectEngineer => User::factory()->projectEngineer()->create(),
+        RoleName::Viewer => User::factory()->viewer()->create(),
+    };
 }

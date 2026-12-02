@@ -1,5 +1,7 @@
 <?php
 
+use App\Enums\RoleName;
+use App\Models\Role;
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -8,12 +10,13 @@ use Illuminate\Support\Facades\Schema;
 
 uses(RefreshDatabase::class);
 
-test('the fifteen confirmed tables exist', function () {
+test('the confirmed tables exist', function () {
     $tables = [
         'roles',
         'permissions',
-        'permission_role',
-        'permission_user',
+        'role_has_permissions',
+        'model_has_permissions',
+        'model_has_roles',
         'users',
         'audit_logs',
         'personal_access_tokens',
@@ -34,22 +37,17 @@ test('the fifteen confirmed tables exist', function () {
 
 test('users carries the columns from the confirmed schema', function () {
     expect(Schema::hasColumns('users', [
-        'role_id',
         'full_name',
         'section',
         'is_active',
         'last_login_at',
         'deleted_at',
-    ]))->toBeTrue();
+    ]))->toBeTrue()
+        ->and(Schema::hasColumn('users', 'role_id'))->toBeFalse();
 });
 
 test('users can be soft deleted and restored', function () {
-    $roleId = DB::table('roles')->insertGetId([
-        'name' => 'project_engineer',
-        'label' => 'Project Engineer',
-    ]);
     $userId = DB::table('users')->insertGetId([
-        'role_id' => $roleId,
         'full_name' => 'Juan dela Cruz',
         'email' => 'pe@example.com',
         'password' => 'secret-password',
@@ -85,12 +83,7 @@ test('append-only tables keep created_at and expose no updated_at or deleted_at 
 });
 
 test('effective_finish_date stores the date that decides the deadline', function (?string $revisedFinishDate, string $expected) {
-    $roleId = DB::table('roles')->insertGetId([
-        'name' => 'project_engineer',
-        'label' => 'Project Engineer',
-    ]);
     $userId = DB::table('users')->insertGetId([
-        'role_id' => $roleId,
         'full_name' => 'Juan dela Cruz',
         'email' => 'pe@example.com',
         'password' => 'secret-password',
@@ -122,19 +115,22 @@ test('effective_finish_date stores the date that decides the deadline', function
     'revised finish date missing' => [null, '2026-12-20'],
 ]);
 
-test('users rejects a row without a role', function () {
-    expect(fn () => DB::table('users')->insert([
-        'full_name' => 'No Role',
-        'email' => 'no-role@example.com',
-        'password' => 'secret-password',
-    ]))->toThrow(QueryException::class);
+test('role assignment uses the spatie pivot', function () {
+    $role = Role::factory()->named(RoleName::Viewer)->create();
+    $user = User::factory()->create();
+
+    $user->roles()->attach($role);
+
+    expect($user->fresh()->roles->pluck('name')->all())
+        ->toBe([RoleName::Viewer->value]);
 });
 
-test('users rejects a role that does not exist', function () {
-    expect(fn () => DB::table('users')->insert([
+test('the role pivot rejects an unknown role', function () {
+    $user = User::factory()->create();
+
+    expect(fn () => DB::table('model_has_roles')->insert([
         'role_id' => 9999,
-        'full_name' => 'Unknown Role',
-        'email' => 'unknown-role@example.com',
-        'password' => 'secret-password',
+        'model_type' => User::class,
+        'model_id' => $user->id,
     ]))->toThrow(QueryException::class);
 });
