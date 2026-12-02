@@ -99,6 +99,7 @@ test('a custom role can be created, updated, and deleted with audit rows', funct
     $this->patchJson("/api/v1/roles/{$role->id}", [
         'name' => 'senior_report_auditor',
     ])->assertOk()
+        ->assertJsonPath('data.name', 'senior_report_auditor')
         ->assertJsonPath('data.label', 'Senior Report Auditor');
 
     $this->deleteJson("/api/v1/roles/{$role->id}")->assertNoContent();

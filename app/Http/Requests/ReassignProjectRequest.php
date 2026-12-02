@@ -16,14 +16,14 @@ final class ReassignProjectRequest extends FormRequest
     }
 
     /**
+     * The Project Service re-validates that the target is an active Project
+     * Engineer (Spatie role), so this request only checks the user exists and
+     * is active. `users.role_id` no longer exists after the Spatie migration.
+     *
      * @return array<string, array<int, mixed>>
      */
     public function rules(): array
     {
-        $projectEngineerRoleId = Role::query()
-            ->where('name', RoleName::ProjectEngineer->value)
-            ->value('id');
-
         return [
             'assigned_pe_id' => [
                 'required',

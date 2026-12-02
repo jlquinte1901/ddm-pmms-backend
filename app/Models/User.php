@@ -46,8 +46,8 @@ class User extends Authenticatable
     }
 
     /**
-     * Per-user permission grants. Grants only add access; they never remove
-     * the permissions supplied by the user's role.
+     * Backwards-compatible alias for direct permission grants. Spatie stores
+     * these in model_has_permissions, including the granted_by pivot column.
      */
     public function grantedPermissions(): BelongsToMany
     {

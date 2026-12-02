@@ -124,15 +124,12 @@ test('download requests are rejected when the document can be downloaded directl
     Storage::fake('local');
 
     $admin = User::factory()->admin()->create();
-    $engineer = User::factory()->projectEngineer()->create();
     $superAdmin = User::factory()->superAdmin()->create();
 
     $restrictedCategory = DocumentCategory::factory()->restricted()->create();
-    $openCategory = DocumentCategory::factory()->create();
     $confidentialCategory = DocumentCategory::factory()->confidential()->create();
 
     [$restricted] = ddmDownloadDocument($restrictedCategory, $admin);
-    [$open] = ddmDownloadDocument($openCategory, $admin);
     [$confidential] = ddmDownloadDocument($confidentialCategory, $admin);
 
     Sanctum::actingAs($superAdmin);
@@ -684,6 +681,16 @@ test('a viewer with DDM view cannot download without an approved request', funct
     $this->getJson("/api/v1/ddm/documents/{$document->id}/download")
         ->assertForbidden()
         ->assertJsonPath('code', 'download_approval_required');
+
+    DocumentDownloadRequest::factory()->approved()->create([
+        'document_id' => $document->id,
+        'requested_by' => $viewer->id,
+        'decided_by' => $superAdmin->id,
+    ]);
+
+    $this->get("/api/v1/ddm/documents/{$document->id}/download")
+        ->assertOk()
+        ->assertStreamedContent(ddmDownloadPdfContent('v1'));
 });
 
 test('archived documents remain downloadable', function () {

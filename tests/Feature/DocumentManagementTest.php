@@ -433,7 +433,7 @@ test('the DDM document list applies DDM scope, state, access, date, uploader, an
         'default_access_level' => DocumentAccessLevel::Restricted,
     ]);
 
-    $open = ddmDocumentRecord($openCategory, $engineer, [
+    $confidential = ddmDocumentRecord($confidentialCategory, $engineer, [
         'title' => 'Budget Report',
         'reference_no' => 'BUD-2026',
         'document_date' => '2026-02-01',
@@ -443,17 +443,17 @@ test('the DDM document list applies DDM scope, state, access, date, uploader, an
         'reference_no' => 'HR-2026',
         'document_date' => '2026-03-01',
     ]);
-    $archived = ddmDocumentRecord($openCategory, $engineer, [
+    $archived = ddmDocumentRecord($confidentialCategory, $engineer, [
         'title' => 'Old Budget',
         'is_archived' => true,
         'archived_at' => now(),
         'archived_by' => $admin->id,
     ]);
-    $deleted = ddmDocumentRecord($openCategory, $engineer, ['title' => 'Deleted Budget']);
+    $deleted = ddmDocumentRecord($confidentialCategory, $engineer, ['title' => 'Deleted Budget']);
     $deleted->delete();
 
     $project = Project::factory()->create();
-    $pmmsCategory = DocumentCategory::factory()->pmms()->create();
+    $pmmsCategory = DocumentCategory::factory()->pmms()->confidential()->create();
     $projectDocument = ddmDocumentRecord($pmmsCategory, $engineer, [
         'project_id' => $project->id,
         'title' => 'Project Plan',
@@ -488,7 +488,7 @@ test('the DDM document list applies DDM scope, state, access, date, uploader, an
     $this->getJson('/api/v1/ddm/documents?q=Budget')
         ->assertOk()
         ->assertJsonCount(1, 'data')
-        ->assertJsonPath('data.0.id', $open->id);
+        ->assertJsonPath('data.0.id', $confidential->id);
 
     $restrictedList = $this->getJson('/api/v1/ddm/documents?access_level=restricted')
         ->assertOk()
@@ -504,14 +504,22 @@ test('the DDM document list applies DDM scope, state, access, date, uploader, an
         ->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.id', $inheritedRestricted->id);
 
-    $this->getJson('/api/v1/ddm/documents?category_id='.$openCategory->id)
+    $this->getJson('/api/v1/ddm/documents?category_id='.$confidentialCategory->id)
         ->assertOk()
         ->assertJsonCount(1, 'data')
-        ->assertJsonPath('data.0.id', $open->id);
+        ->assertJsonPath('data.0.id', $confidential->id);
 
-    $this->getJson('/api/v1/ddm/documents?state=all&category_id='.$openCategory->id)
+    $this->getJson('/api/v1/ddm/documents?state=all&category_id='.$confidentialCategory->id)
         ->assertOk()
         ->assertJsonCount(2, 'data');
+
+    $confidentialList = $this->getJson('/api/v1/ddm/documents?access_level=confidential')
+        ->assertOk()
+        ->assertJsonCount(2, 'data');
+    $confidentialIds = collect($confidentialList->json('data'))->pluck('id')->all();
+
+    expect($confidentialIds)->toContain($confidential->id)
+        ->and($confidentialIds)->toContain($projectDocument->id);
 
     $this->getJson('/api/v1/ddm/documents?date_from=2026-02-15')
         ->assertOk()

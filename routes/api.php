@@ -74,6 +74,8 @@ Route::prefix('v1')->group(function (): void {
 
     Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::post('auth/logout', [AuthController::class, 'logout'])->name('auth.logout');
+        Route::post('auth/change-password', [AuthController::class, 'changePassword'])
+            ->name('auth.change-password');
         Route::get('auth/me', [AuthController::class, 'me'])->name('auth.me');
 
         Route::prefix('ddm')->group(function (): void {
