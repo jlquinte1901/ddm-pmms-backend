@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\RoleName;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -12,9 +13,9 @@ test('the confirmed tables exist', function () {
     $tables = [
         'roles',
         'permissions',
-        'model_has_roles',
-        'model_has_permissions',
         'role_has_permissions',
+        'model_has_permissions',
+        'model_has_roles',
         'users',
         'audit_logs',
         'personal_access_tokens',
@@ -40,12 +41,18 @@ test('users carries the columns from the confirmed schema', function () {
         'is_active',
         'last_login_at',
         'deleted_at',
-    ]))->toBeTrue();
+    ]))->toBeTrue()
+        ->and(Schema::hasColumn('users', 'role_id'))->toBeFalse();
 });
 
 test('users can be soft deleted and restored', function () {
-    $user = User::factory()->create();
-    $userId = $user->id;
+    $userId = DB::table('users')->insertGetId([
+        'full_name' => 'Juan dela Cruz',
+        'email' => 'pe@example.com',
+        'password' => 'secret-password',
+    ]);
+
+    $user = User::findOrFail($userId);
     $user->delete();
 
     expect(User::find($userId))->toBeNull()
@@ -75,7 +82,11 @@ test('append-only tables keep created_at and expose no updated_at or deleted_at 
 });
 
 test('effective_finish_date stores the date that decides the deadline', function (?string $revisedFinishDate, string $expected) {
-    $userId = User::factory()->create()->id;
+    $userId = DB::table('users')->insertGetId([
+        'full_name' => 'Juan dela Cruz',
+        'email' => 'pe@example.com',
+        'password' => 'secret-password',
+    ]);
     $categoryId = DB::table('project_categories')->insertGetId([
         'name' => 'Construction',
     ]);
@@ -103,19 +114,22 @@ test('effective_finish_date stores the date that decides the deadline', function
     'revised finish date missing' => [null, '2026-12-20'],
 ]);
 
-test('roles are assigned through model_has_roles instead of a users role_id column', function () {
-    expect(Schema::hasColumn('users', 'role_id'))->toBeFalse();
-
-    $role = Role::query()->create([
-        'name' => 'project_engineer',
-        'guard_name' => 'web',
-    ]);
+test('role assignment uses the spatie pivot', function () {
+    $role = Role::factory()->named(RoleName::Viewer)->create();
     $user = User::factory()->create();
-    $user->assignRole($role);
 
-    $this->assertDatabaseHas('model_has_roles', [
-        'role_id' => $role->id,
+    $user->roles()->attach($role);
+
+    expect($user->fresh()->roles->pluck('name')->all())
+        ->toBe([RoleName::Viewer->value]);
+});
+
+test('the role pivot rejects an unknown role', function () {
+    $user = User::factory()->create();
+
+    expect(fn () => DB::table('model_has_roles')->insert([
+        'role_id' => 9999,
         'model_type' => User::class,
         'model_id' => $user->id,
-    ]);
+    ]))->toThrow(QueryException::class);
 });

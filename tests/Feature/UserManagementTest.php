@@ -224,8 +224,8 @@ test('per-user grants add permissions and are audited', function () {
         ->assertJsonFragment(['name' => PermissionName::DdmDocumentsView->value]);
 
     $this->assertDatabaseHas('model_has_permissions', [
-        'model_type' => User::class,
         'model_id' => $viewer->id,
+        'model_type' => User::class,
         'permission_id' => $permission->id,
         'granted_by' => $admin->id,
     ]);
@@ -247,8 +247,8 @@ test('per-user grants add permissions and are audited', function () {
         ->assertJsonPath('data.permissions', []);
 
     $this->assertDatabaseMissing('model_has_permissions', [
-        'model_type' => User::class,
         'model_id' => $viewer->id,
+        'model_type' => User::class,
         'permission_id' => $permission->id,
     ]);
 });
@@ -258,7 +258,8 @@ test('user lists are filtered and paginated on the server', function () {
     $admin = User::factory()->superAdmin()->create();
     $engineerRole = roleNamed(RoleName::ProjectEngineer);
     $alice = User::factory()->create(['full_name' => 'Alice Engineer']);
-    $alice->assignRole($engineerRole);
+    $alice->roles()->attach($engineerRole);
+    $alice->unsetRelation('roles');
     User::factory()->viewer()->create(['full_name' => 'Bob Viewer']);
     $deleted = User::factory()->viewer()->create(['full_name' => 'Deleted User']);
     $deleted->delete();

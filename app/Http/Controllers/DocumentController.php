@@ -57,11 +57,11 @@ final class DocumentController extends Controller
         );
 
         $query = Document::query()
-            ->with(['category', 'project', 'creator', 'latestVersion.uploader'])
             ->when(
                 ! $authorization->hasPermission($user, PermissionName::PmmsProjectsViewAll),
                 fn (Builder $query): Builder => $query->withoutProject(),
             )
+            ->with(['category', 'project', 'creator', 'latestVersion.uploader'])
             ->when(
                 $state === Document::STATE_DELETED,
                 fn (Builder $query): Builder => $query->onlyTrashed(),

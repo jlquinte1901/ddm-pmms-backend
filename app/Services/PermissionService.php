@@ -24,6 +24,7 @@ final class PermissionService
                 'name' => $data['name'],
                 'guard_name' => Guard::getDefaultName(User::class),
             ]);
+            app(PermissionRegistrar::class)->forgetCachedPermissions();
 
             $this->audit->record(
                 module: 'shared',
@@ -56,6 +57,7 @@ final class PermissionService
             }
 
             $permission->save();
+            app(PermissionRegistrar::class)->forgetCachedPermissions();
 
             $this->audit->record(
                 module: 'shared',
@@ -79,9 +81,7 @@ final class PermissionService
         $oldValues = $this->snapshot($permission);
 
         DB::transaction(function () use ($permission, $actor, $oldValues): void {
-            // Delete through the query builder so Spatie's deleting listener
-            // (which resolves users by guard) is skipped. FKs cascade the pivots.
-            Permission::query()->whereKey($permission->getKey())->delete();
+            $permission->delete();
             app(PermissionRegistrar::class)->forgetCachedPermissions();
 
             $this->audit->record(

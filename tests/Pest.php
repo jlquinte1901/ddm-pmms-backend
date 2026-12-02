@@ -71,13 +71,12 @@ function roleNamed(RoleName $role): Role
     return Role::query()->where('name', $role->value)->firstOrFail();
 }
 
-/**
- * Create a user and assign one of the seeded roles through Spatie.
- */
 function userWithRole(RoleName $role): User
 {
-    $user = User::factory()->create();
-    $user->assignRole(roleNamed($role));
-
-    return $user;
+    return match ($role) {
+        RoleName::SuperAdmin => User::factory()->superAdmin()->create(),
+        RoleName::Admin => User::factory()->admin()->create(),
+        RoleName::ProjectEngineer => User::factory()->projectEngineer()->create(),
+        RoleName::Viewer => User::factory()->viewer()->create(),
+    };
 }

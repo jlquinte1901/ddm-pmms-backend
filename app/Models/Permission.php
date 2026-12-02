@@ -5,13 +5,11 @@ namespace App\Models;
 use App\Enums\PermissionName;
 use Database\Factories\PermissionFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Support\Str;
 use Spatie\Permission\Models\Permission as SpatiePermission;
 
 /**
  * The application's permissions are Spatie permissions. The module is derived
- * from the PermissionName enum (or the name prefix) because the Spatie schema
- * stores no module column.
+ * from the PermissionName enum because the Spatie schema stores only the name.
  */
 class Permission extends SpatiePermission
 {
@@ -31,8 +29,8 @@ class Permission extends SpatiePermission
             return $known->module();
         }
 
-        $prefix = Str::before($this->name, '.');
-
-        return in_array($prefix, ['ddm', 'pmms'], true) ? $prefix : 'shared';
+        return str_contains($this->name, '.')
+            ? explode('.', $this->name)[0]
+            : 'shared';
     }
 }

@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Enums\DocumentAccessLevel;
 use App\Enums\DownloadRequestStatus;
 use App\Enums\PermissionName;
 use App\Models\Document;
@@ -30,14 +29,7 @@ final class DocumentAccessService
             return true;
         }
 
-        $accessLevel = $document->effectiveAccessLevel();
-
-        return match ($accessLevel) {
-            DocumentAccessLevel::Restricted => $this->authorization->hasPermission($user, PermissionName::DdmDownloadsApproveRestricted)
-                || $this->hasApprovedRequest($user, $document, $approvedDocumentIds),
-            DocumentAccessLevel::Confidential => $this->authorization->hasPermission($user, PermissionName::DdmDownloadsApproveConfidential)
-                || $this->hasApprovedRequest($user, $document, $approvedDocumentIds),
-        };
+        return $this->hasApprovedRequest($user, $document, $approvedDocumentIds);
     }
 
     /**

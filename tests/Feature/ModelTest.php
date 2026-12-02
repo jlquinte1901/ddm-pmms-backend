@@ -28,7 +28,8 @@ test('factories create every model with its relationships', function () {
     $role->permissions()->attach($permission);
 
     $user = User::factory()->create();
-    $user->assignRole($role);
+    $user->roles()->attach($role);
+    $user->unsetRelation('roles');
     $user->grantedPermissions()->attach($permission, ['granted_by' => $user->id]);
 
     expect($user->role->is($role))->toBeTrue()

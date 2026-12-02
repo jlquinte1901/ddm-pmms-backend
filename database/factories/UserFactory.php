@@ -3,12 +3,12 @@
 namespace Database\Factories;
 
 use App\Enums\RoleName;
+use App\Models\Role;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Spatie\Permission\Guard;
-use Spatie\Permission\Models\Role;
 
 /**
  * @extends Factory<User>
@@ -91,8 +91,7 @@ class UserFactory extends Factory
             ['name' => $role->value, 'guard_name' => $guard],
             [],
         );
-        // Use the relation directly so the factory works even when a test has
-        // switched the default guard to sanctum via Sanctum::actingAs().
-        $user->roles()->sync([$roleModel->getKey()]);
+        $user->roles()->syncWithoutDetaching([$roleModel->getKey()]);
+        $user->unsetRelation('roles');
     }
 }

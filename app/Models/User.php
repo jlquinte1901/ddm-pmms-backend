@@ -51,7 +51,7 @@ class User extends Authenticatable
      */
     public function grantedPermissions(): BelongsToMany
     {
-        return $this->permissions();
+        return $this->permissions()->withPivot('granted_by');
     }
 
     public function projectsOwned(): HasMany

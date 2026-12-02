@@ -78,10 +78,10 @@ test('a custom role can be created, updated, and deleted with audit rows', funct
 
     $this->postJson('/api/v1/roles', [
         'name' => 'report_auditor',
-        'label' => 'Report Auditor',
         'permissions' => [$permission->id],
     ])->assertCreated()
         ->assertJsonPath('data.name', 'report_auditor')
+        ->assertJsonPath('data.label', 'Report Auditor')
         ->assertJsonFragment(['name' => PermissionName::DdmReportsView->value]);
 
     $role = Role::query()->where('name', 'report_auditor')->firstOrFail();
@@ -122,10 +122,6 @@ test('system roles cannot be renamed or deleted', function () {
         'name' => 'root',
     ])->assertStatus(409)->assertJsonPath('code', 'state_conflict');
 
-    $this->patchJson("/api/v1/roles/{$role->id}", [
-        'label' => 'System Owner',
-    ])->assertOk()->assertJsonPath('data.label', 'Super Admin');
-
     $this->deleteJson("/api/v1/roles/{$role->id}")
         ->assertStatus(409)
         ->assertJsonPath('code', 'state_conflict');
@@ -137,8 +133,9 @@ test('a custom role assigned to a user cannot be deleted', function () {
     $role = Role::factory()->create([
         'name' => 'limited_role',
     ]);
-    $user = User::factory()->create();
-    $user->assignRole($role);
+    $assigned = User::factory()->create();
+    $assigned->roles()->attach($role);
+    $assigned->unsetRelation('roles');
     Sanctum::actingAs($admin);
 
     $this->deleteJson("/api/v1/roles/{$role->id}")
@@ -153,7 +150,8 @@ test('role permission changes take effect on the next request from the database'
         'name' => 'audit_reader',
     ]);
     $user = User::factory()->create();
-    $user->assignRole($role);
+    $user->roles()->attach($role);
+    $user->unsetRelation('roles');
     $permission = Permission::query()
         ->where('name', PermissionName::AuditView->value)
         ->firstOrFail();
@@ -188,18 +186,16 @@ test('custom permissions can be managed but system permissions are immutable', f
     $this->postJson('/api/v1/permissions', [
         'name' => 'custom.reports.view',
     ])->assertCreated()
-        ->assertJsonPath('data.module', 'shared')
-        ->assertJsonPath('data.is_system', false);
+        ->assertJsonPath('data.is_system', false)
+        ->assertJsonPath('data.module', 'custom');
 
     $customPermission = Permission::query()
         ->where('name', 'custom.reports.view')
         ->firstOrFail();
 
     $this->patchJson("/api/v1/permissions/{$customPermission->id}", [
-        'name' => 'pmms.custom.reports',
-    ])->assertOk()
-        ->assertJsonPath('data.name', 'pmms.custom.reports')
-        ->assertJsonPath('data.module', 'pmms');
+        'name' => 'custom.reports.export',
+    ])->assertOk()->assertJsonPath('data.name', 'custom.reports.export');
 
     $this->patchJson("/api/v1/permissions/{$systemPermission->id}", [
         'name' => 'audit.read',

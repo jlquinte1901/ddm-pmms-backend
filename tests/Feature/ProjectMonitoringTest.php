@@ -340,6 +340,7 @@ test('viewers need explicit pmms permissions for dashboard and reports', functio
 
     $viewer->grantedPermissions()->attach($permissionIds);
     $viewer->unsetRelation('permissions');
+    $viewer->unsetRelation('roles');
     app(PermissionRegistrar::class)->forgetCachedPermissions();
 
     Project::factory()->create();

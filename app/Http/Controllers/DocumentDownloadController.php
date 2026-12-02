@@ -20,6 +20,10 @@ final class DocumentDownloadController extends Controller
     ): StreamedResponse {
         $user = $request->user();
 
+        if ($ddmDocument->project_id !== null || $ddmDocument->trashed()) {
+            abort(404);
+        }
+
         if (! $access->canDownload($user, $ddmDocument)) {
             $downloads->recordDeniedAttempt($ddmDocument, $user);
 

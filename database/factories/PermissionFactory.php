@@ -19,7 +19,7 @@ class PermissionFactory extends Factory
     {
         return [
             'name' => fake()->unique()->lexify('module.resource.????????'),
-            'guard_name' => (string) config('auth.defaults.guard', 'web'),
+            'guard_name' => config('auth.defaults.guard', 'web'),
         ];
     }
 }

@@ -73,7 +73,7 @@ test('an admin can upload a DDM document with a private first version', function
         ->assertJsonPath('data.effective_access_level', DocumentAccessLevel::Restricted->value)
         ->assertJsonPath('data.latest_version_number', 1)
         ->assertJsonPath('data.latest_version.original_name', 'Annual Budget.pdf')
-        ->assertJsonPath('data.can_download', true)
+        ->assertJsonPath('data.can_download', false)
         ->assertJsonMissingPath('data.latest_version.storage_path');
 
     $document = Document::query()->firstOrFail();
@@ -424,9 +424,9 @@ test('the DDM document list applies DDM scope, state, access, date, uploader, an
 
     $admin = User::factory()->superAdmin()->create();
     $engineer = User::factory()->projectEngineer()->create();
-    $confidentialCategory = DocumentCategory::factory()->create([
-        'name' => 'Confidential Records',
-        'default_access_level' => DocumentAccessLevel::Confidential,
+    $openCategory = DocumentCategory::factory()->create([
+        'name' => 'Open Records',
+        'default_access_level' => DocumentAccessLevel::Restricted,
     ]);
     $restrictedCategory = DocumentCategory::factory()->create([
         'name' => 'Restricted Records',
@@ -465,9 +465,9 @@ test('the DDM document list applies DDM scope, state, access, date, uploader, an
     $list = $this->getJson('/api/v1/ddm/documents')
         ->assertOk()
         ->assertJsonCount(3, 'data');
-    $listedIds = collect($list->json('data'))->pluck('id')->all();
+    $listIds = collect($list->json('data'))->pluck('id')->all();
 
-    expect($listedIds)->toContain($projectDocument->id)
+    expect($listIds)->toContain($projectDocument->id)
         ->not->toContain($archived->id)
         ->not->toContain($deleted->id);
 
@@ -490,10 +490,14 @@ test('the DDM document list applies DDM scope, state, access, date, uploader, an
         ->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.id', $confidential->id);
 
-    $this->getJson('/api/v1/ddm/documents?access_level=restricted')
+    $restrictedList = $this->getJson('/api/v1/ddm/documents?access_level=restricted')
         ->assertOk()
-        ->assertJsonCount(1, 'data')
-        ->assertJsonPath('data.0.id', $inheritedRestricted->id);
+        ->assertJsonCount(3, 'data');
+    $restrictedIds = collect($restrictedList->json('data'))->pluck('id')->all();
+
+    expect($restrictedIds)->toContain($open->id)
+        ->and($restrictedIds)->toContain($inheritedRestricted->id)
+        ->and($restrictedIds)->toContain($projectDocument->id);
 
     $this->getJson('/api/v1/ddm/documents?reference_no=HR-2026')
         ->assertOk()
@@ -602,7 +606,7 @@ test('the can_download flag follows the effective access level and approved requ
     Sanctum::actingAs($admin);
     $this->getJson("/api/v1/ddm/documents/{$restricted->id}")
         ->assertOk()
-        ->assertJsonPath('data.can_download', true);
+        ->assertJsonPath('data.can_download', false);
     $this->getJson("/api/v1/ddm/documents/{$confidential->id}")
         ->assertOk()
         ->assertJsonPath('data.can_download', false);

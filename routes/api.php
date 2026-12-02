@@ -209,8 +209,6 @@ Route::prefix('v1')->group(function (): void {
             Route::middleware('permission:'.PermissionName::PmmsProjectsAdminister->value)->group(function (): void {
                 Route::get('assignable-engineers', [ProjectAdministerController::class, 'assignableEngineers'])
                     ->name('pmms.projects.assignable-engineers');
-                Route::post('projects/{pmmsProject}/correct-planned-dates', [ProjectAdministerController::class, 'correctPlannedDates'])
-                    ->name('pmms.projects.correct-planned-dates');
                 Route::post('projects/{pmmsProject}/terminate', [ProjectAdministerController::class, 'terminate'])
                     ->name('pmms.projects.terminate');
                 Route::post('projects/{pmmsProject}/reopen', [ProjectAdministerController::class, 'reopen'])
